@@ -1,0 +1,26 @@
+{
+  "should_trigger": [
+    "run the council on this PR",
+    "council review of the migration plan in docs/plan.md",
+    "get Claude, GPT and Grok to each score this diff out of 10 and fix what they find",
+    "have several models critique my README and keep going until 9/10",
+    "council this design before we ship it",
+    "I want a second opinion from a few different models on this refactor",
+    "ask opus, codex and a free openrouter model to review the auth changes in parallel",
+    "run a multi-model review of this RFC, frugal mode",
+    "taste council on the landing page screenshots",
+    "score this branch with the council, max 3 rounds"
+  ],
+  "should_not_trigger": [
+    "review this PR",
+    "can you look over my diff for bugs",
+    "address the review comments on PR #42",
+    "orchestrate this feature across models to save my usage limits",
+    "split this work between a cheap model and opus",
+    "make the settings page look less generic",
+    "check the site at mobile and desktop widths",
+    "ship it once CI is green",
+    "which model is best for code review?",
+    "audit every feature and tell me what's broken"
+  ]
+}

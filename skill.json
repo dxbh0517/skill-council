@@ -1,0 +1,11 @@
+{
+  "name": "council",
+  "title": "Council",
+  "tagline": "Several model families review the same work, score it /10, and fix in bounded rounds.",
+  "category": "review",
+  "version": "1.0.0",
+  "harnesses": ["claude-code", "codex", "cursor", "t3-code"],
+  "requires": ["python3>=3.8"],
+  "works_with": ["design-pass", "signalbox"],
+  "triggers": ["run the council", "council review", "have several models review this", "council until 9/10"]
+}
