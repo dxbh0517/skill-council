@@ -65,6 +65,23 @@ class ParseTests(unittest.TestCase):
         self.assertEqual(r["score"], 8.0)
         self.assertEqual([(f["tag"], f["line"]) for f in r["findings"]], [("should", 17), ("nit", 30)])
 
+    def test_fraction_in_finding_is_not_a_score(self):
+        r = tally.parse_reply("- blocker: src/x.py:10 — 8/10 of the edge cases are untested.\nFinal: 6/10\n")
+        self.assertEqual(r["score"], 6.0)
+
+    def test_fraction_in_finding_without_label_is_no_score(self):
+        r = tally.parse_reply("- blocker: src/x.py:10 — 8/10 of the edge cases are untested.\n")
+        self.assertIsNone(r["score"])
+
+    def test_no_labeled_line_is_no_score(self):
+        self.assertIsNone(tally.parse_reply("Pretty good, maybe 7/10 overall.\n")["score"])
+
+    def test_bare_bold_fraction_line(self):
+        self.assertEqual(tally.parse_reply("Review\n\n**7.5/10**\n- nit: a.py:1 x\n")["score"], 7.5)
+
+    def test_markdown_labeled_line(self):
+        self.assertEqual(tally.parse_reply("## **Final score:** 6/10\n")["score"], 6.0)
+
     def test_no_score_is_never_invented(self):
         r = tally.parse_reply(NO_SCORE)
         self.assertIsNone(r["score"])
@@ -87,6 +104,17 @@ class ParseTests(unittest.TestCase):
 
 
 class RoundTests(Fixture):
+    def test_locationless_blocker_three_rounds_plateaus(self):
+        rounds = [
+            {"members": {"a": {"score": s, "findings": [
+                {"tag": "blocker", "file": None, "line": None, "text": "No  tests for the parser."}]}},
+             "average": s}
+            for s in (3.0, 5.0, 7.0)
+        ]
+        rule, reason = tally.stop_rule(rounds, 8.0, 5)
+        self.assertEqual(rule, "plateau")
+        self.assertIn("survived two fix attempts", reason)
+
     def test_round_one_table_and_continue(self):
         out = self.run_tally(
             "--state", str(self.state),

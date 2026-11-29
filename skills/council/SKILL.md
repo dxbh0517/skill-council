@@ -45,7 +45,7 @@ same folder, never in the user's repo unless they ask. Contents:
 - Absolute repo path, branch, base, and how to see the change
   (`git diff <base>...HEAD`), or the document path.
 - Read-only: no edits, commits, pushes, PRs, or deploys.
-- Output format: a score `N/10`, then findings, each tagged **blocker**
+- Output format: first line `Score: N/10` on its own, then findings, each tagged **blocker**
   (wrong or broken in the intended use), **should** (clear improvement worth
   doing now), or **nit**, with file:line and one sentence of evidence. At
   most 10 findings, most severe first. No patches.
@@ -69,7 +69,7 @@ python3 scripts/tally.py --state <dir>/council.json [--target 9] \
 ```
 
 It prints the round table, the average, the tagged findings, and which stop
-rule fires. A reply with no `N/10` stays `no score`. Check its findings
+rule fires. A reply with no `Score: N/10` line stays `no score`. Check its findings
 against the replies; it parses, it does not judge.
 
 Between rounds, verify each finding against the source yourself. Fix agreed

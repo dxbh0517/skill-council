@@ -6,8 +6,10 @@ Usage:
 
 REPLY is `name=path` or a path (the member name is then the file stem).
 A reply whose first line starts with `skipped` (e.g. `skipped (limit)`,
-`skipped (unavailable)`) counts as skipped, as does `--skipped NAME`. A reply without an `N/10` score is `no score`; a score is
-never invented.
+`skipped (unavailable)`) counts as skipped, as does `--skipped NAME`. The score is the first line that
+starts with score/overall/final/rating/verdict followed by `N/10`, or a line
+that is only `N/10`. A reply without one is `no score`; a score is never
+invented.
 
 --state holds previous rounds as JSON. It is read if present, this round is
 appended, and it is written back (unless --no-save). Prints the round table
@@ -26,7 +28,18 @@ SKIPPED = "skipped (limit)"
 NO_SCORE = "no score"
 TAGS = ("blocker", "should", "nit")
 
-SCORE = re.compile(r"(?<![\d.])(\d{1,2}(?:\.\d+)?)\s*/\s*10(?!\d)")
+FRACTION = r"(\d{1,2}(?:\.\d+)?)\s*/\s*10(?![\d.]*\d)"
+_MD = r"[\s#>*_`\-+]*"
+_SEP = r"[\s:*_`=\-–—]*"
+# A score only counts on a labeled line ("Score: 7/10", "**Final score** - 6/10")
+# or a line that is only the fraction ("**7.5/10**"). A fraction inside a
+# finding sentence is never a score.
+LABELED_SCORE = re.compile(
+    r"^" + _MD + r"(?:score|overall|final|rating|verdict)\b"
+    + r"(?:" + _SEP + r"(?:score|rating|verdict))?" + _SEP + r"(?<![\d.])" + FRACTION,
+    re.I,
+)
+BARE_SCORE = re.compile(r"^" + _MD + r"(?<![\d.])" + FRACTION + r"[\s*_`.]*$")
 FINDING = re.compile(
     r"^\s*(?:[-*+]|\d+[.)])?\s*(?:\*\*|__|\[|`)?\s*(blocker|should|nit)\s*(?:\*\*|__|\]|`)?\s*[:\-–—]?\s*(.*)$",
     re.I,
@@ -42,14 +55,10 @@ def parse_reply(text):
         return {"score": first.lower() if "(" in first else SKIPPED, "findings": []}
     score = None
     lines = stripped.splitlines()
-    # Prefer a score on a line that says "score"; else the first N/10 anywhere.
-    for pool in ([l for l in lines if "score" in l.lower()], lines):
-        for line in pool:
-            m = SCORE.search(line)
-            if m and 0 <= float(m.group(1)) <= 10:
-                score = float(m.group(1))
-                break
-        if score is not None:
+    for line in lines:
+        m = LABELED_SCORE.match(line) or BARE_SCORE.match(line)
+        if m and 0 <= float(m.group(1)) <= 10:
+            score = float(m.group(1))
             break
     findings = []
     for line in lines:
@@ -90,10 +99,11 @@ def average(members):
 
 def finding_keys(members):
     return {
-        (f["tag"], f["file"], f["line"])
+        (f["tag"], f["file"], f["line"]) if f["file"]
+        else (f["tag"], None, " ".join(f["text"].lower().split()))
         for m in members.values()
         for f in m["findings"]
-        if f["tag"] != "nit" and f["file"]
+        if f["tag"] != "nit"
     }
 
 
@@ -117,7 +127,8 @@ def stop_rule(rounds, target, cap):
         stuck = finding_keys(cur) & finding_keys(rounds[-2]["members"]) & finding_keys(rounds[-3]["members"])
         if stuck:
             tag, f, l = sorted(stuck, key=str)[0]
-            return "plateau", f"{tag} at {f}:{l} survived two fix attempts"
+            where = f"at {f}:{l}" if f else f"'{l}'"
+            return "plateau", f"{tag} {where} survived two fix attempts"
     if len(rounds) >= cap:
         return "round cap", f"{len(rounds)} of {cap} rounds used"
     return None, "no stop rule fired"
