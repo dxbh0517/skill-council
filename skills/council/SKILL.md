@@ -1,6 +1,6 @@
 ---
 name: council
-description: Run a multi-model council — several models from different families review or critique the same work in parallel, score it out of 10, and the findings get fixed in bounded rounds. Use when the user says "council", "run the council", "council review", or asks several models to review, score, or critique code, a plan, a design, or a document.
+description: Run a multi-model council — several models from different families review or critique the same work in parallel, score it out of 10, and the findings get fixed in bounded rounds with stop rules. Use when the user says "council", "run the council", "council review", "get a second opinion from other models", or asks several models (or named models together) to review, score, or critique code, a plan, a design, or a document. Not for a single-model code review of a diff or PR, answering existing PR review comments, splitting implementation work across models to save usage, or polishing a UI without a multi-model score.
 ---
 
 # Council
@@ -18,20 +18,28 @@ explore new ideas, skip fixes to code being replaced.
 
 ## 1. Members
 
-If the user names members, use those. Otherwise use the default council in
-[references/members.md](references/members.md). Edit that file to change
-your defaults. One model per member, high reasoning effort where supported.
+If the user names members, use those. Otherwise resolve members at run time
+with the policy in [references/members.md](references/members.md): at least
+3 members from different families, one strong, one cheap or free, optionally
+one local. One model per member, high reasoning effort where supported.
 
-In T3 Code: `orchestrator_capabilities` once, then one `delegate_task` per
-member in parallel (`mode: "async"`, a fresh task every round, never
-`t3_thread_send`). Elsewhere use the harness's subagent tools. If a member is
-unavailable, report it instead of substituting (except the free-model retry
-in `members.md`).
+| Harness | Members run as |
+| --- | --- |
+| T3 Code | `orchestrator_capabilities` once, then one `delegate_task` per member in parallel (`mode: "async"`, a fresh task every round, never `t3_thread_send`). |
+| signalbox installed | `signalbox route review-m --not-family <author family>` per member, then `signalbox delegate`. |
+| Claude Code | Agent tool for Claude members; vendor CLIs on PATH for the rest. |
+| Codex / Cursor / other | Vendor CLIs on PATH, read-only, one after another if they can't run in parallel. |
+
+If a member is unavailable, report it instead of substituting (except the
+free-model retry in `members.md`). If fewer than 2 families are available,
+say so and offer a single-model review instead of faking a council.
 
 ## 2. The brief (write once, reuse)
 
-Write the brief to a file in the scratchpad and pass its path; every round
-reuses it. Contents:
+Write the brief to a file in the scratchpad (no scratchpad:
+`${TMPDIR:-/tmp}/council/<repo>-<YYYYmmdd-HHMM>/`) and pass its path; every
+round reuses it. Screenshots for visual reviews and member replies go in the
+same folder, never in the user's repo unless they ask. Contents:
 
 - Goal and what "good" means for this work, in the user's words.
 - Absolute repo path, branch, base, and how to see the change
@@ -49,8 +57,20 @@ reuses it. Contents:
 
 **Round 2+ (delta reviews):** each member gets the brief path, its own
 previous findings, and the diff since the last round (`git diff <last-round-sha>..HEAD`).
-Ask only: which prior findings are fixed, and any **new blocker** the fixes
-introduced. Do not ask for a fresh full review.
+Ask only: which prior findings are fixed, which are still open (re-listed
+with their tags), any **new blocker** the fixes introduced, and a score. Do not ask for a fresh full review.
+
+Save each reply as `member-<name>-r<N>.md` and tally the round:
+
+```sh
+python3 scripts/tally.py --state <dir>/council.json [--target 9] \
+  "Claude Opus 5.5=<dir>/member-claude-r1.md" "Grok 4.7=<dir>/member-grok-r1.md" \
+  [--skipped "OpenRouter Free"]
+```
+
+It prints the round table, the average, the tagged findings, and which stop
+rule fires. A reply with no `N/10` stays `no score`. Check its findings
+against the replies; it parses, it does not judge.
 
 Between rounds, verify each finding against the source yourself. Fix agreed
 blockers and shoulds. Decline nits and scope creep in one line each and list
@@ -103,6 +123,9 @@ Rounds: 2 (stopped: target met)
 
 Declined: <one line each>. Follow-ups: <list>.
 ```
+
+Start from the `tally.py` table for the last round; keep or drop its
+Average row, replace its findings list with Declined and Follow-ups.
 
 No PR → the same block in the final reply only. Always state why the council
 stopped.
