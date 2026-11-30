@@ -1,5 +1,7 @@
 # skill-council
 
+[![skills.sh](https://skills.sh/b/dxbh0517/skill-council)](https://skills.sh/dxbh0517/skill-council)
+
 Several models from different families review the same work in parallel,
 score it out of 10, and you fix their findings in **bounded** rounds. Works on
 code, plans, designs and documents.
